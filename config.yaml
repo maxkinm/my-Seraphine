@@ -1,0 +1,28 @@
+settings:
+  auto_accept: true
+  auto_accept_delay: 1
+  minimize_to_tray: true
+stats_analysis:
+  max_matches: 10
+  top_champions: 3
+  show_overlay: true
+  min_winrate_warning: 45
+  weights:
+    kda: 0.4
+    win_rate: 0.6
+client:
+  paths: []
+  selected: '"E:\英雄联盟\英雄联盟(26)\Game\League of Legends.exe"'
+auto_helper:
+  enabled: true
+  priority_champions:
+  - 81
+  - 202
+  - 145
+  ban_champions:
+  - 157
+  - 122
+  avoid_teammate_pick: true
+connection:
+  retry_interval: 3
+  use_websocket: true

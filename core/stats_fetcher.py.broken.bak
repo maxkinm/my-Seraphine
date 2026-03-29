@@ -1,0 +1,148 @@
+﻿    async def _extract_recent_matches(
+        self,
+        session: aiohttp.ClientSession,
+        *,
+        puuid: str,
+        summoner_id: Optional[int],
+        max_matches: int,
+        since_ms: Optional[int] = None,
+        queue_ids: Optional[set[int]] = None,
+        cache_icons: bool = True,
+    ) -> List[Dict[str, Any]]:
+        if not puuid:
+            return []
+
+        # Pagination is faster and lets us stop early once we hit the time cutoff.
+        step = 50
+        beg = 0
+        stop_by_time = False
+
+        path_templates = [
+            "/lol-match-history/v1/products/lol/{puuid}/matches?begIndex={beg}&endIndex={end}",
+            "/lol-match-history/v1/products/lol/current-summoner/matches?begIndex={beg}&endIndex={end}",
+        ]
+
+        chosen_tpl: Optional[str] = None
+        items: List[Dict[str, Any]] = []
+        champ_ids: List[int] = []
+
+        while beg < max_matches and not stop_by_time:
+            end_idx = beg + step
+
+            used_path = ""
+            h_status = 0
+            hist_data: Any = None
+
+            if chosen_tpl is None:
+                paths = [tpl.format(puuid=puuid, beg=beg, end=end_idx) for tpl in path_templates]
+                used_path, h_status, hist_data = await self.api.first_json(session, paths, timeout_s=5.0)
+
+                if h_status == 200:
+                    # Determine which template succeeded for subsequent pages.
+                    if "/current-summoner/" in used_path:
+                        chosen_tpl = path_templates[1]
+                    else:
+                        chosen_tpl = path_templates[0]
+            else:
+                used_path = chosen_tpl.format(puuid=puuid, beg=beg, end=end_idx)
+                h_status, hist_data = await self.api.get_json(session, used_path, timeout_s=5.0)
+
+            if h_status != 200:
+                if beg == 0:
+                    self._debug_mh(f"[match-history] recent failed: {used_path} status={h_status}")
+                break
+
+            games = _extract_games_list(hist_data)
+            if not games:
+                if beg == 0:
+                    keys = list(hist_data.keys()) if isinstance(hist_data, dict) else type(hist_data)
+                    self._debug_mh(f"[match-history] recent empty: {used_path} keys={keys}")
+                break
+
+            # Games are typically sorted by newest first.
+            for game in games:
+                if not isinstance(game, dict):
+                    continue
+
+                qid = game.get("queueId")
+                try:
+                    qid_int = int(qid) if qid is not None else None
+                except Exception:
+                    qid_int = None
+
+                if queue_ids is not None and isinstance(qid_int, int) and qid_int not in queue_ids:
+                    continue
+
+                created = game.get("gameCreation") or game.get("gameCreationDate")
+                try:
+                    created_ms = int(created) if created is not None else None
+                except Exception:
+                    created_ms = None
+
+                if since_ms is not None and isinstance(created_ms, int) and created_ms < since_ms:
+                    stop_by_time = True
+                    break
+
+                queue_name = ""
+                if isinstance(qid_int, int):
+                    queue_name = QUEUE_ZH.get(qid_int, f"队列 {qid_int}")
+                if not queue_name:
+                    queue_name = str(game.get("queueName") or game.get("gameMode") or game.get("gameType") or "")
+
+                when = _format_time_ms(created_ms) if isinstance(created_ms, int) else ""
+
+                part = _find_participant(game, puuid=puuid, summoner_id=summoner_id)
+                if not part:
+                    continue
+
+                stats = part.get("stats", {}) if isinstance(part.get("stats"), dict) else {}
+                win_flag = bool(stats.get("win"))
+                kills = int(stats.get("kills") or 0)
+                deaths = int(stats.get("deaths") or 0)
+                assists = int(stats.get("assists") or 0)
+
+                cid = self._extract_champion_id(part) or 0
+                if cid:
+                    champ_ids.append(int(cid))
+
+                items.append(
+                    {
+                        "win": win_flag,
+                        "result": "胜" if win_flag else "负",
+                        "queue": queue_name,
+                        "time": when,
+                        "champion_id": int(cid),
+                        "champion_name": dd_helper.resolve_name(int(cid)) if cid else "未知英雄",
+                        "kda": f"{kills}/{deaths}/{assists}",
+                    }
+                )
+
+                if len(items) >= max_matches:
+                    break
+
+            if len(items) >= max_matches:
+                break
+
+            beg += step
+
+        if not items:
+            return []
+
+        if not cache_icons:
+            return items
+
+        uniq: List[int] = []
+        seen = set()
+        for cid in champ_ids:
+            if cid and cid not in seen:
+                seen.add(cid)
+                uniq.append(cid)
+
+        icon_paths = await self._cache_champion_icons(session, uniq, prefix="recent")
+        icon_map = {cid: icon_paths[i] for i, cid in enumerate(uniq)}
+
+        for it in items:
+            cid = int(it.get("champion_id") or 0)
+            it["champion_icon_path"] = icon_map.get(cid, "")
+
+        return items

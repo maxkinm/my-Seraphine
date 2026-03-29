@@ -1,0 +1,5 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <circle fill='none' stroke='#2a3a44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' cx="12" cy="12" r="3"/>
+  <path fill='none' stroke='#2a3a44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d="M19.4 13.2c.04-.4.06-.8.06-1.2s-.02-.8-.06-1.2l2-1.5-2-3.5-2.4 1c-.6-.5-1.2-.8-1.9-1l-.3-2.6H9.2l-.3 2.6c-.7.2-1.3.5-1.9 1l-2.4-1-2 3.5 2 1.5c-.04.4-.06.8-.06 1.2s.02.8.06 1.2l-2 1.5 2 3.5 2.4-1c.6.5 1.2.8 1.9 1l.3 2.6h5.6l.3-2.6c.7-.2 1.3-.5 1.9-1l2.4 1 2-3.5-2-1.5z"/>
+</svg>

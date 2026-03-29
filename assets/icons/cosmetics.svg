@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path fill='none' stroke='#2a3a44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d="M12 2.5v5"/>
+  <path fill='none' stroke='#2a3a44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d="M12 16.5v5"/>
+  <path fill='none' stroke='#2a3a44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d="M2.5 12h5"/>
+  <path fill='none' stroke='#2a3a44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d="M16.5 12h5"/>
+  <path fill='none' stroke='#2a3a44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d="M5.1 5.1l3.5 3.5"/>
+  <path fill='none' stroke='#2a3a44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d="M15.4 15.4l3.5 3.5"/>
+  <path fill='none' stroke='#2a3a44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d="M18.9 5.1l-3.5 3.5"/>
+  <path fill='none' stroke='#2a3a44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d="M8.6 15.4l-3.5 3.5"/>
+  <circle fill='none' stroke='#2a3a44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' cx="12" cy="12" r="3.3"/>
+</svg>
