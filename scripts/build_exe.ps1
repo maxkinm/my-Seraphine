@@ -43,6 +43,7 @@ if ($Console) {
         --noconfirm `
         --clean `
         --name Seraphine `
+        --icon "assets/icons/seraphine_round.ico" `
         --console `
         --add-data "assets/icons;assets/icons" `
         --add-data "assets/champion_zh_CN.json;assets" `

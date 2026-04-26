@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, QPoint, Qt
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import (
 )
 
 from core.config import get_config
+from core.version import APP_NAME, APP_VERSION
 from ui.bus import ui_bus
 from ui.components import NavButton
 from ui.pages.home import HomePage
@@ -28,125 +29,116 @@ from ui.pages.team import TeamPage
 from ui.pages.match_detail import MatchDetailPage
 from ui.pages.cosmetics import CosmeticsPage
 from ui.pages.settings import SettingsPage
+from ui.theme import LOLPalette, build_app_qss
+
+
+class WindowTitleBar(QFrame):
+    def __init__(self, owner: "SeraphineMainWindow"):
+        super().__init__(owner)
+        self._owner = owner
+        self._drag_pos: QPoint | None = None
+        self.setObjectName("WindowTitleBar")
+        self.setFixedHeight(38)
+
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(8, 4, 4, 4)
+        lay.setSpacing(6)
+
+        self._icon = QLabel("🎵")
+        self._icon.setFixedSize(20, 20)
+        self._icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        try:
+            icons_dir = Path(__file__).resolve().parent.parent / "assets" / "icons"
+            avatar_path = icons_dir / "seraphine_round_256.png"
+            if avatar_path.exists():
+                pm = QIcon(str(avatar_path)).pixmap(20, 20)
+                if not pm.isNull():
+                    self._icon.setText("")
+                    self._icon.setPixmap(pm)
+        except Exception:
+            pass
+        lay.addWidget(self._icon)
+
+        self._title = QLabel(f"{APP_NAME} v{APP_VERSION}")
+        self._title.setObjectName("WindowTitleText")
+        lay.addWidget(self._title)
+        lay.addStretch()
+
+        self.btn_min = QPushButton("—")
+        self.btn_min.setObjectName("WinCtlButton")
+        self.btn_min.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_min.clicked.connect(self._owner.showMinimized)
+        lay.addWidget(self.btn_min)
+
+        self.btn_max = QPushButton("□")
+        self.btn_max.setObjectName("WinCtlButton")
+        self.btn_max.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_max.clicked.connect(self._toggle_max_restore)
+        lay.addWidget(self.btn_max)
+
+        self.btn_close = QPushButton("✕")
+        self.btn_close.setObjectName("WinCloseButton")
+        self.btn_close.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_close.clicked.connect(self._owner.close)
+        lay.addWidget(self.btn_close)
+
+    def _toggle_max_restore(self) -> None:
+        if self._owner.isMaximized():
+            self._owner.showNormal()
+            self.btn_max.setText("□")
+        else:
+            self._owner.showMaximized()
+            self.btn_max.setText("❐")
+
+    def sync_max_button(self) -> None:
+        self.btn_max.setText("❐" if self._owner.isMaximized() else "□")
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self._drag_pos = e.globalPosition().toPoint() - self._owner.frameGeometry().topLeft()
+        return super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if self._drag_pos is not None and (e.buttons() & Qt.MouseButton.LeftButton):
+            if self._owner.isMaximized():
+                return super().mouseMoveEvent(e)
+            self._owner.move(e.globalPosition().toPoint() - self._drag_pos)
+        return super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        self._drag_pos = None
+        return super().mouseReleaseEvent(e)
+
+    def mouseDoubleClickEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self._toggle_max_restore()
+        return super().mouseDoubleClickEvent(e)
 
 
 class SeraphineMainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Seraphine")
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
         self.resize(1200, 760)
 
-        self.setStyleSheet(
-            """
-            QMainWindow {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 #f6fbff, stop:0.48 #eef6fb, stop:1 #e8f1f7);
-            }
-            QLabel { color: #1b2a33; font-family: "Microsoft YaHei"; }
-            QFrame#Sidebar {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 rgba(247, 252, 255, 0.96),
-                    stop:1 rgba(231, 242, 250, 0.92));
-                border-right: 1px solid rgba(21, 58, 84, 0.10);
-            }
-            QFrame#Topbar {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                    stop:0 rgba(255,255,255,0.64),
-                    stop:1 rgba(241,249,255,0.50));
-                border: 1px solid rgba(21, 58, 84, 0.07);
-                border-radius: 14px;
-            }
-            QStackedWidget {
-                background: rgba(255, 255, 255, 0.10);
-                border-radius: 12px;
-            }
-            QPushButton#PrimaryBtn {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 #2896ff, stop:1 #0aa7b2);
-                color: white;
-                border: none;
-                padding: 10px 14px;
-                border-radius: 12px;
-                font-weight: 700;
-            }
-            QPushButton#PrimaryBtn:hover {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 #177fe0, stop:1 #078f99);
-            }
-            QPushButton {
-                background: rgba(255, 255, 255, 0.64);
-                border: 1px solid rgba(15, 23, 32, 0.09);
-                border-radius: 10px;
-                padding: 7px 10px;
-                color: #143040;
-            }
-            QPushButton:hover {
-                border: 1px solid rgba(38, 149, 255, 0.25);
-                background: rgba(238, 248, 255, 0.94);
-            }
-            QLineEdit, QComboBox, QTextEdit {
-                background: rgba(255, 255, 255, 0.80);
-                border: 1px solid rgba(15, 23, 32, 0.10);
-                border-radius: 10px;
-                padding: 7px 10px;
-                color: #173245;
-                selection-background-color: rgba(38, 149, 255, 0.24);
-            }
-            QLineEdit:focus, QComboBox:focus, QTextEdit:focus {
-                border: 1px solid rgba(38, 149, 255, 0.40);
-                background: rgba(255, 255, 255, 0.94);
-            }
-            QCheckBox { color: #143040; font-weight: 600; }
-            QCheckBox::indicator {
-                width: 16px;
-                height: 16px;
-                border: 1px solid rgba(15, 23, 32, 0.22);
-                border-radius: 5px;
-                background: rgba(255, 255, 255, 0.86);
-            }
-            QCheckBox::indicator:checked {
-                border: 1px solid rgba(20, 124, 214, 0.50);
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 rgba(45, 146, 255, 0.95),
-                    stop:1 rgba(12, 170, 186, 0.95));
-            }
-
-            /* Subtle, modern scrollbars (notably right-side scroll areas). */
-            QScrollBar:vertical {
-                background: transparent;
-                width: 10px;
-                margin: 6px 2px 6px 2px;
-            }
-            QScrollBar::handle:vertical {
-                background: rgba(25, 74, 108, 0.26);
-                border-radius: 5px;
-                min-height: 34px;
-            }
-            QScrollBar::handle:vertical:hover { background: rgba(25, 74, 108, 0.40); }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
-            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
-
-            QScrollBar:horizontal {
-                background: transparent;
-                height: 10px;
-                margin: 2px 6px 2px 6px;
-            }
-            QScrollBar::handle:horizontal {
-                background: rgba(25, 74, 108, 0.26);
-                border-radius: 5px;
-                min-width: 34px;
-            }
-            QScrollBar::handle:horizontal:hover { background: rgba(25, 74, 108, 0.40); }
-            QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0px; }
-            QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }
-            """
-        )
+        self.setStyleSheet(build_app_qss())
 
         root = QWidget()
         self.setCentralWidget(root)
-        root_lay = QHBoxLayout(root)
+        root_lay = QVBoxLayout(root)
         root_lay.setContentsMargins(0, 0, 0, 0)
         root_lay.setSpacing(0)
+
+        self.window_title_bar = WindowTitleBar(self)
+        root_lay.addWidget(self.window_title_bar)
+
+        body = QWidget()
+        root_lay.addWidget(body)
+
+        body_lay = QHBoxLayout(body)
+        body_lay.setContentsMargins(0, 0, 0, 0)
+        body_lay.setSpacing(0)
 
         self.sidebar = QFrame()
         self.sidebar.setObjectName("Sidebar")
@@ -158,6 +150,7 @@ class SeraphineMainWindow(QMainWindow):
         sb_lay = QVBoxLayout(self.sidebar)
         sb_lay.setContentsMargins(10, 10, 10, 10)
         sb_lay.setSpacing(8)
+        icons_dir = Path(__file__).resolve().parent.parent / "assets" / "icons"
 
         brand = QHBoxLayout()
         self.btn_toggle = QPushButton("≡")
@@ -165,27 +158,23 @@ class SeraphineMainWindow(QMainWindow):
         self.btn_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_toggle.setStyleSheet(
             "QPushButton {"
-            " border: 1px solid rgba(16, 63, 92, 0.14);"
+            " border: 1px solid rgba(200, 170, 110, 0.34);"
             " border-radius: 9px;"
-            " color: #173245;"
-            " background: rgba(255,255,255,0.74);"
+            f" color: {LOLPalette.GOLD_HOVER};"
+            " background: rgba(9,20,40,0.88);"
             " font-weight: 700;"
             "}"
-            "QPushButton:hover { background: rgba(236,247,255,0.95); border: 1px solid rgba(38,149,255,0.28); }"
+            "QPushButton:hover { background: rgba(20,37,60,0.96); border: 1px solid rgba(240,230,210,0.65); }"
         )
         brand.addWidget(self.btn_toggle)
-
-        brand_icon = QLabel("🎵")
-        brand_icon.setFixedSize(24, 24)
-        brand_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._brand_title = QLabel("Seraphine")
-        self._brand_title.setStyleSheet("font-weight: 800; font-size: 15px; color: #0f1720;")
-        brand.addWidget(brand_icon)
+        self._brand_title = QLabel(f"{APP_NAME} v{APP_VERSION}")
+        self._brand_title.setStyleSheet(
+            f"font-weight: 800; font-size: 15px; color: {LOLPalette.GOLD_HOVER};"
+        )
         brand.addWidget(self._brand_title)
         brand.addStretch()
         sb_lay.addLayout(brand)
 
-        icons_dir = Path(__file__).resolve().parent.parent / "assets" / "icons"
         test_svg = icons_dir / "home.svg"
         self._svg_icon_supported = False
         if test_svg.exists():
@@ -232,7 +221,9 @@ class SeraphineMainWindow(QMainWindow):
         self._conn_dot = QLabel("●")
         self._conn_dot.setStyleSheet("color: #ff4d4d; font-size: 14px;")
         self._conn_txt = QLabel("等待客户端连接")
-        self._conn_txt.setStyleSheet("color: #4a6372; font-size: 12px; font-weight: 600;")
+        self._conn_txt.setStyleSheet(
+            f"color: {LOLPalette.TEXT_DIM}; font-size: 12px; font-weight: 600;"
+        )
         sb_lay.addWidget(self._conn_dot)
         sb_lay.addWidget(self._conn_txt)
 
@@ -254,20 +245,22 @@ class SeraphineMainWindow(QMainWindow):
             " padding: 6px 10px;"
             " border-radius: 10px;"
             " font-weight: 700;"
-            " color: #163345;"
-            " background: rgba(255,255,255,0.72);"
-            " border: 1px solid rgba(15,23,32,0.10);"
+            f" color: {LOLPalette.GOLD_HOVER};"
+            " background: rgba(9,20,40,0.88);"
+            " border: 1px solid rgba(200,170,110,0.32);"
             "}"
             "QPushButton:hover {"
-            " background: rgba(236,247,255,0.95);"
-            " border: 1px solid rgba(38,149,255,0.30);"
+            " background: rgba(20,37,60,0.96);"
+            " border: 1px solid rgba(240,230,210,0.65);"
             "}"
         )
         self.btn_back.setVisible(False)
         top_lay.addWidget(self.btn_back)
 
         self.page_title = QLabel("首页")
-        self.page_title.setStyleSheet("font-size: 22px; font-weight: 900; color: #102838;")
+        self.page_title.setStyleSheet(
+            f"font-size: 22px; font-weight: 900; color: {LOLPalette.GOLD_HOVER};"
+        )
         top_lay.addWidget(self.page_title)
         top_lay.addStretch()
 
@@ -306,8 +299,8 @@ class SeraphineMainWindow(QMainWindow):
         ):
             self.stack.addWidget(p)
 
-        root_lay.addWidget(self.sidebar)
-        root_lay.addWidget(right)
+        body_lay.addWidget(self.sidebar)
+        body_lay.addWidget(right)
 
         self.btn_toggle.clicked.connect(self.toggle_sidebar)
         self.btn_home.clicked.connect(lambda: self._nav_to(0, "首页"))
@@ -464,6 +457,14 @@ class SeraphineMainWindow(QMainWindow):
         )
         self._conn_txt.setText("已连接客户端" if is_on else "等待客户端连接")
         self.page_home.set_connected(is_on)
+
+    def changeEvent(self, e) -> None:
+        try:
+            if e.type() == QEvent.Type.WindowStateChange:
+                self.window_title_bar.sync_max_button()
+        except Exception:
+            pass
+        return super().changeEvent(e)
 
 
 

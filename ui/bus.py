@@ -10,6 +10,7 @@ class UICommunicate(QObject):
     enemy_data_signal = pyqtSignal(list)
 
     profile_data_signal = pyqtSignal(dict)
+    profile_refresh_request_signal = pyqtSignal()
 
     cosmetics_action_signal = pyqtSignal(dict)  # {'action': 'refresh'|'apply', ...}
     cosmetics_result_signal = pyqtSignal(dict)  # {'ok': bool, 'message': str, 'details': list}

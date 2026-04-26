@@ -1,4 +1,6 @@
-﻿# Seraphine-App
+# Seraphine-App
+
+当前版本：`v1.1.0`
 
 一个基于 **PyQt6** 的桌面小工具，用于连接英雄联盟客户端（LCU 本地接口）并展示：
 
@@ -19,6 +21,7 @@
 - `docs/dev.md`：开发说明
 - `docs/architecture.md`：架构
 - `docs/release_exe.md`：打包 EXE
+- `docs/changelog.md`：版本更新日志
 
 ## 环境要求
 
@@ -68,3 +71,4 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_exe.ps1 -Clean
 ## 免责声明
 
 本项目仅供学习交流，不保证在所有地区/版本客户端上稳定可用。
+

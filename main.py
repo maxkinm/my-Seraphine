@@ -426,6 +426,20 @@ async def handle_match_detail_action(payload: dict) -> None:
             }
         )
 
+async def handle_profile_refresh_action() -> None:
+    if not lcu_conn.is_connected:
+        return
+    try:
+        async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=False)) as session:
+            data = await analyzer.analyze_self_with_session(session)
+        ui_bus.profile_data_signal.emit(data)
+        ui_bus.status_signal.emit(bool(lcu_conn.is_connected))
+    except Exception as e:
+        try:
+            print(f"[profile] manual refresh failed: {e}")
+        except Exception:
+            pass
+
 async def background_loop():
     lcu_listener.register_handler(
         "/lol-matchmaking/v1/ready-check",
@@ -490,6 +504,22 @@ if __name__ == "__main__":
             pass
 
     ui_bus.match_detail_action_signal.connect(_on_match_detail_action)
+
+    def _on_profile_refresh_request() -> None:
+        try:
+            fut = asyncio.run_coroutine_threadsafe(handle_profile_refresh_action(), loop)
+
+            def _done(_f):
+                try:
+                    _f.result()
+                except Exception:
+                    pass
+
+            fut.add_done_callback(_done)
+        except Exception:
+            pass
+
+    ui_bus.profile_refresh_request_signal.connect(_on_profile_refresh_request)
 
 
     threading.Thread(

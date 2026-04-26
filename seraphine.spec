@@ -36,6 +36,7 @@ exe = EXE(
     a.datas,
     [],
     name="Seraphine",
+    icon="assets/icons/seraphine_round.ico",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

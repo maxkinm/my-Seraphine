@@ -3,11 +3,11 @@
 from typing import List, Optional
 
 from PyQt6.QtCore import Qt, QSize, pyqtSignal
-from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ui.image_utils import set_label_pixmap
-from ui.theme import apply_shadow, surface_bg
+from ui.theme import LOLPalette, apply_shadow, nav_button_qss, surface_bg
 
 
 class NavButton(QPushButton):
@@ -38,32 +38,54 @@ class NavButton(QPushButton):
         self._lay.addWidget(self._icon_label)
         self._lay.addWidget(self._label)
         self._lay.addStretch()
+        self._hovered = False
+        self._base_icon_pixmap = QPixmap()
 
-        self.setStyleSheet(
-            """
-            QPushButton {
-                border: 1px solid transparent;
-                text-align: left;
-                background: rgba(255, 255, 255, 0.08);
-                border-radius: 12px;
-            }
-            QPushButton:hover {
-                background: rgba(38, 149, 255, 0.11);
-                border: 1px solid rgba(38, 149, 255, 0.20);
-            }
-            QPushButton:checked {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(38,149,255,0.19), stop:1 rgba(10,167,178,0.16));
-                border: 1px solid rgba(38, 149, 255, 0.32);
-            }
-            QLabel { color: #163042; font-size: 13px; font-weight: 600; }
-            """
-        )
+        self.setStyleSheet(nav_button_qss())
 
         if icon is not None:
             pm = icon.pixmap(QSize(self._icon_label.width(), self._icon_label.height()))
             if not pm.isNull():
                 self._icon_label.setText("")
-                self._icon_label.setPixmap(pm)
+                self._base_icon_pixmap = pm
+                self._refresh_icon_tint()
+
+        self.toggled.connect(lambda _checked: self._refresh_icon_tint())
+
+    def enterEvent(self, e):
+        self._hovered = True
+        self._refresh_icon_tint()
+        return super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self._hovered = False
+        self._refresh_icon_tint()
+        return super().leaveEvent(e)
+
+    def _refresh_icon_tint(self) -> None:
+        if self._base_icon_pixmap.isNull():
+            return
+        if self.isChecked():
+            color = QColor(LOLPalette.GOLD)
+        elif self._hovered:
+            color = QColor(LOLPalette.GOLD_HOVER)
+        else:
+            color = QColor(LOLPalette.TEXT_DIM)
+        self._icon_label.setPixmap(self._tint_pixmap(self._base_icon_pixmap, color))
+
+    @staticmethod
+    def _tint_pixmap(src: QPixmap, color: QColor) -> QPixmap:
+        if src.isNull():
+            return src
+        out = QPixmap(src.size())
+        out.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(out)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.drawPixmap(0, 0, src)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+        painter.fillRect(out.rect(), color)
+        painter.end()
+        return out
 
     def set_compact(self, compact: bool) -> None:
         self._label.setVisible(not compact)

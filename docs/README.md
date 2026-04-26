@@ -12,6 +12,7 @@
 
 - `dev.md`：本地开发、调试、代码位置
 - `architecture.md`：整体架构与数据流（UI / asyncio / LCU）
+- `changelog.md`：版本变更日志（当前：v1.1.0）
 
 ## 反馈问题时建议提供
 

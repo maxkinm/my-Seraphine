@@ -3,7 +3,7 @@
 from typing import Any, Dict, List
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from ui.bus import ui_bus
 from ui.components import MatchCard
@@ -51,6 +51,11 @@ class ProfilePage(QWidget):
         header.addWidget(self.avatar)
         header.addLayout(title_col)
         header.addStretch()
+
+        self.btn_refresh = QPushButton("刷新战绩")
+        self.btn_refresh.setObjectName("PrimaryBtn")
+        self.btn_refresh.clicked.connect(lambda: ui_bus.profile_refresh_request_signal.emit())
+        header.addWidget(self.btn_refresh)
 
         self.me_wr = QLabel("近两月排位: -")
         self.me_wr.setStyleSheet("color: #5b6b76; font-size: 13px;")
